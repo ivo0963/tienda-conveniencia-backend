@@ -69,9 +69,9 @@ public class DatosIniciales implements ApplicationRunner {
         productos.save(new Producto("SNK-002", "Galletas Chocolate 120 g", "Galletas con chips de chocolate, perfectas para la once.", 990, 790, 4, 5, "/img/Galletas de Chocolate.jpg", snacks));
         Producto jugo = productos.save(new Producto("BEB-002", "Jugo Naranja 1 L", "Jugo de naranja néctar sin colorantes artificiales.", 1450, null, 25, 5, "/img/jugo naranja.jpg", bebidas));
         Producto cervezas = productos.save(new Producto("BEB-003", "Pack 6 Cervezas", "Pack de 6 latas de cerveza lager de 350 cc. Venta solo a mayores de 18 años.", 5990, 4990, 3, 5, "/img/pack 6 cervesas.jpg", bebidas));
-        productos.save(new Producto("ABA-002", "Arroz Grado 1 1 kg", "Arroz grano largo grado 1, rinde y no se pega.", 1290, null, 30, 8, "/img/sin-imagen.svg", abarrotes));
-        productos.save(new Producto("LAC-002", "Yogurt Frutilla 4 un.", "Pack de 4 yogures batidos sabor frutilla.", 1590, null, 12, 6, "/img/sin-imagen.svg", lacteos));
-        productos.save(new Producto("ABA-003", "Fideos Spaghetti 400 g", "Fideos de sémola de trigo, cocción en 8 minutos.", 890, null, 0, 10, "/img/sin-imagen.svg", abarrotes));
+        productos.save(new Producto("ABA-002", "Arroz Grado 1 1 kg", "Arroz grano largo grado 1, rinde y no se pega.", 1290, null, 30, 8, "/img/arroz.jpg", abarrotes));
+        productos.save(new Producto("LAC-002", "Yogurt Frutilla 4 x 120 g", "Pack de 4 yogures batidos sabor frutilla de 120 g, con trozos de fruta.", 1590, null, 12, 6, "/img/yogurt frutilla.jpg", lacteos));
+        productos.save(new Producto("ABA-003", "Fideos Spaghetti 400 g", "Fideos de sémola de trigo, cocción en 8 minutos.", 890, null, 0, 10, "/img/fideos spaghetti.jpg", abarrotes));
 
         usuarios.save(usuario("111111111", "Admin", "Duoc", "admin@duoc.cl", "admin123", Rol.ADMIN, "Metropolitana", "Santiago", "Av. España 8", ""));
         usuarios.save(usuario("198765430", "María", "Vendedora", "vendedor@profesor.duoc.cl", "vende123", Rol.VENDEDOR, "Valparaíso", "Viña del Mar", "Calle Valparaíso 555", ""));
