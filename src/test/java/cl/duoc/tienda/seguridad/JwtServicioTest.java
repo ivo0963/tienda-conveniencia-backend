@@ -12,7 +12,7 @@ import io.jsonwebtoken.JwtException;
 
 class JwtServicioTest {
 
-    private static final String SECRETO = "OzKdndZfJwLwAlOTkj6figFWs+ppCG62kMqneozRXRExQqbuXhfBGcDkyd7Dugks";
+    private static final String SECRETO = "fpKE6WsFr7ZRSYOyrzksQC/yLs1uWxOH3jSP9O5WLENqn7UAvaPuhLClwIenILUj";
     private static final String OTRO_SECRETO = "c2VjcmV0by1kaXN0aW50by1wYXJhLWxhcy1wcnVlYmFzLWRlLWp3dC0xMjM0NTY3OA==";
 
     private final JwtServicio jwt = new JwtServicio(SECRETO, 15, 7);
@@ -31,9 +31,28 @@ class JwtServicioTest {
 
     @Test
     void noAceptaUnTokenDeRefrescoComoTokenDeAcceso() {
-        String refresco = jwt.generarRefresco(usuario());
+        String refresco = jwt.generarRefresco(usuario(), "id-unico");
         assertThatThrownBy(() -> jwt.validar(refresco, JwtServicio.TIPO_ACCESO)).isInstanceOf(JwtException.class);
         assertThat(jwt.validar(refresco, JwtServicio.TIPO_REFRESCO)).isEqualTo(3L);
+    }
+
+    @Test
+    void elTokenDeRefrescoLlevaSuIdentificadorParaPoderRevocarlo() {
+        String refresco = jwt.generarRefresco(usuario(), "id-unico");
+        assertThat(jwt.validarRefresco(refresco)).isEqualTo(new JwtServicio.DatosRefresco(3L, "id-unico"));
+    }
+
+    @Test
+    void noAceptaUnTokenDeAccesoComoTokenDeRefresco() {
+        String acceso = jwt.generarAcceso(usuario());
+        assertThatThrownBy(() -> jwt.validarRefresco(acceso)).isInstanceOf(JwtException.class);
+    }
+
+    @Test
+    void sinClaveConfiguradaLaAplicacionNoArranca() {
+        assertThatThrownBy(() -> new JwtServicio("", 15, 7))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("JWT_SECRETO");
     }
 
     @Test
