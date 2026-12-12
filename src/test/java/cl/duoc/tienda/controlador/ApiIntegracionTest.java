@@ -99,6 +99,40 @@ class ApiIntegracionTest {
     }
 
     @Test
+    void cerrarSesionRevocaElTokenDeRefrescoEnElServidor() throws Exception {
+        Cookie refresco = login("juan.perez@gmail.com", "juan1234").getResponse().getCookie(AuthControlador.COOKIE_REFRESCO);
+
+        mvc.perform(post(API + "/auth/logout").cookie(refresco))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge(AuthControlador.COOKIE_REFRESCO, 0));
+
+        // Aunque alguien haya copiado la cookie antes del logout, ya no sirve para renovar la sesión.
+        mvc.perform(post(API + "/auth/refresh").cookie(refresco))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.mensaje").value("La sesión fue cerrada. Inicia sesión nuevamente."));
+    }
+
+    @Test
+    void refreshRotaElTokenYElAnteriorYaNoSirve() throws Exception {
+        Cookie original = login("juan.perez@gmail.com", "juan1234").getResponse().getCookie(AuthControlador.COOKIE_REFRESCO);
+
+        Cookie nueva = mvc.perform(post(API + "/auth/refresh").cookie(original))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie(AuthControlador.COOKIE_REFRESCO);
+
+        mvc.perform(post(API + "/auth/refresh").cookie(original)).andExpect(status().isUnauthorized());
+        mvc.perform(post(API + "/auth/refresh").cookie(nueva)).andExpect(status().isOk());
+    }
+
+    @Test
+    void sePuedeEliminarUnUsuarioQueTeniaSesionesAbiertas() throws Exception {
+        login("juan.perez@gmail.com", "juan1234");
+        String admin = bearer(token("admin@duoc.cl", "admin123"));
+
+        mvc.perform(delete(API + "/usuarios/3").header(HttpHeaders.AUTHORIZATION, admin)).andExpect(status().isNoContent());
+    }
+
+    @Test
     void registroCreaUnClienteYValidaElRun() throws Exception {
         mvc.perform(post(API + "/auth/registro").contentType(MediaType.APPLICATION_JSON).content("""
                         {"run":"201234565","nombre":"Camila","apellidos":"Soto","correo":"camila@gmail.com",

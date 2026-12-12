@@ -26,9 +26,9 @@ import cl.duoc.tienda.excepcion.NoAutorizadoException;
 import cl.duoc.tienda.modelo.Usuario;
 import cl.duoc.tienda.repositorio.UsuarioRepositorio;
 import cl.duoc.tienda.seguridad.JwtServicio;
+import cl.duoc.tienda.seguridad.SesionServicio;
 import cl.duoc.tienda.seguridad.UsuarioPrincipal;
 import cl.duoc.tienda.servicio.UsuarioServicio;
-import io.jsonwebtoken.JwtException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -47,14 +47,17 @@ public class AuthControlador {
 
     private final AuthenticationManager authenticationManager;
     private final JwtServicio jwt;
+    private final SesionServicio sesiones;
     private final UsuarioServicio usuarioServicio;
     private final UsuarioRepositorio usuarios;
     private final boolean cookieSegura;
 
-    public AuthControlador(AuthenticationManager authenticationManager, JwtServicio jwt, UsuarioServicio usuarioServicio,
-                           UsuarioRepositorio usuarios, @Value("${app.jwt.cookie-segura}") boolean cookieSegura) {
+    public AuthControlador(AuthenticationManager authenticationManager, JwtServicio jwt, SesionServicio sesiones,
+                           UsuarioServicio usuarioServicio, UsuarioRepositorio usuarios,
+                           @Value("${app.jwt.cookie-segura}") boolean cookieSegura) {
         this.authenticationManager = authenticationManager;
         this.jwt = jwt;
+        this.sesiones = sesiones;
         this.usuarioServicio = usuarioServicio;
         this.usuarios = usuarios;
         this.cookieSegura = cookieSegura;
@@ -87,30 +90,27 @@ public class AuthControlador {
     @PostMapping("/refresh")
     @Operation(summary = "Renovar el token de acceso",
             description = "Usa la cookie HttpOnly con el token de refresco para entregar un nuevo token de acceso. "
-                    + "También renueva la cookie (rotación). El frontend lo llama al recargar la página y cuando el token de acceso expira.")
+                    + "Rotación: el token de refresco recibido queda revocado en la base de datos y la cookie se reemplaza por uno nuevo, "
+                    + "así cada token de refresco sirve una sola vez. El frontend lo llama al recargar la página y cuando el token de acceso expira.")
     @ApiResponse(responseCode = "200", description = "Token renovado")
-    @ApiResponse(responseCode = "401", description = "No hay sesión o el token de refresco expiró", content = @Content(schema = @Schema(implementation = ErrorRespuesta.class)))
+    @ApiResponse(responseCode = "401", description = "No hay sesión, el token de refresco expiró o ya fue revocado (sesión cerrada o token ya usado)",
+            content = @Content(schema = @Schema(implementation = ErrorRespuesta.class)))
     public ResponseEntity<AuthResponse> refrescar(
             @CookieValue(name = COOKIE_REFRESCO, required = false) String tokenRefresco) {
         if (tokenRefresco == null || tokenRefresco.isBlank()) {
             throw new NoAutorizadoException("No hay una sesión activa.");
         }
-        Long id;
-        try {
-            id = jwt.validar(tokenRefresco, JwtServicio.TIPO_REFRESCO);
-        } catch (JwtException | IllegalArgumentException e) {
-            throw new NoAutorizadoException("La sesión expiró. Inicia sesión nuevamente.");
-        }
-        Usuario usuario = usuarios.findById(id)
-                .filter(Usuario::estaActivo)
-                .orElseThrow(() -> new NoAutorizadoException("La cuenta no existe o está inactiva."));
+        Usuario usuario = sesiones.rotar(tokenRefresco);
         return iniciarSesion(usuario, HttpStatus.OK);
     }
 
     @PostMapping("/logout")
-    @Operation(summary = "Cerrar sesión", description = "Borra la cookie con el token de refresco.")
+    @Operation(summary = "Cerrar sesión",
+            description = "Revoca en el servidor el token de refresco de la cookie y borra la cookie. "
+                    + "Desde ese momento el token ya no permite renovar la sesión, aunque alguien lo haya copiado.")
     @ApiResponse(responseCode = "204", description = "Sesión cerrada")
-    public ResponseEntity<Void> logout() {
+    public ResponseEntity<Void> logout(@CookieValue(name = COOKIE_REFRESCO, required = false) String tokenRefresco) {
+        sesiones.revocar(tokenRefresco);
         ResponseCookie borrar = cookie("", Duration.ZERO);
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, borrar.toString()).build();
     }
@@ -125,7 +125,7 @@ public class AuthControlador {
     }
 
     private ResponseEntity<AuthResponse> iniciarSesion(Usuario usuario, HttpStatus estado) {
-        ResponseCookie refresco = cookie(jwt.generarRefresco(usuario), jwt.getDuracionRefresco());
+        ResponseCookie refresco = cookie(sesiones.emitirRefresco(usuario), jwt.getDuracionRefresco());
         AuthResponse cuerpo = new AuthResponse(jwt.generarAcceso(usuario), jwt.getDuracionAcceso().toSeconds(), UsuarioDto.desde(usuario));
         return ResponseEntity.status(estado).header(HttpHeaders.SET_COOKIE, refresco.toString()).body(cuerpo);
     }

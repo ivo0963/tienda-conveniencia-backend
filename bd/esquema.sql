@@ -82,3 +82,15 @@ CREATE TABLE `usuario` (
   UNIQUE KEY `UK2mlfr087gb1ce55f2j87o74t` (`correo`),
   UNIQUE KEY `UKboxe2nbk8bf7qn3s3ig45xb69` (`run`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+-- Tokens de refresco emitidos (solo su identificador jti). Permite revocarlos al cerrar sesión o al rotarlos.
+CREATE TABLE `token_refresco` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `expira` datetime(6) NOT NULL,
+  `jti` varchar(36) NOT NULL,
+  `revocado` bit(1) NOT NULL,
+  `usuario_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UK_token_refresco_jti` (`jti`),
+  KEY `FK_token_refresco_usuario` (`usuario_id`),
+  CONSTRAINT `FK_token_refresco_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuario` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

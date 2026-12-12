@@ -16,8 +16,10 @@ import cl.duoc.tienda.excepcion.RecursoNoEncontradoException;
 import cl.duoc.tienda.excepcion.ReglaNegocioException;
 import cl.duoc.tienda.modelo.EstadoUsuario;
 import cl.duoc.tienda.modelo.Rol;
+import cl.duoc.tienda.modelo.TokenRefresco;
 import cl.duoc.tienda.modelo.Usuario;
 import cl.duoc.tienda.repositorio.BoletaRepositorio;
+import cl.duoc.tienda.repositorio.TokenRefrescoRepositorio;
 import cl.duoc.tienda.repositorio.UsuarioRepositorio;
 import cl.duoc.tienda.validacion.Validaciones;
 
@@ -27,8 +29,11 @@ public class UsuarioServicio {
     private final UsuarioRepositorio usuarios;
     private final BoletaRepositorio boletas;
     private final PasswordEncoder passwordEncoder;
+    private final TokenRefrescoRepositorio tokens;
 
-    public UsuarioServicio(UsuarioRepositorio usuarios, BoletaRepositorio boletas, PasswordEncoder passwordEncoder) {
+    public UsuarioServicio(UsuarioRepositorio usuarios, BoletaRepositorio boletas, PasswordEncoder passwordEncoder,
+                           TokenRefrescoRepositorio tokens) {
+        this.tokens = tokens;
         this.usuarios = usuarios;
         this.boletas = boletas;
         this.passwordEncoder = passwordEncoder;
@@ -84,6 +89,10 @@ public class UsuarioServicio {
         u.setRol(datos.rol());
         if (datos.estado() != null) {
             u.setEstado(datos.estado());
+            if (datos.estado() == EstadoUsuario.INACTIVO) {
+                // Una cuenta desactivada pierde de inmediato todas sus sesiones abiertas.
+                tokens.findByUsuarioIdAndRevocadoFalse(id).forEach(TokenRefresco::revocar);
+            }
         }
         if (datos.password() != null && !datos.password().isBlank()) {
             u.setPassword(passwordEncoder.encode(datos.password()));
@@ -102,6 +111,7 @@ public class UsuarioServicio {
         boletas.buscarHistorial(id, u.getCorreo()).stream()
                 .filter(b -> b.getUsuario() != null && b.getUsuario().getId().equals(id))
                 .forEach(b -> b.setUsuario(null));
+        tokens.deleteByUsuarioId(id);
         usuarios.delete(u);
     }
 
